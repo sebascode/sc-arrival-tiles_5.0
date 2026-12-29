@@ -3,6 +3,7 @@ import os, pathlib, subprocess
 
 HERE = pathlib.Path(__file__).resolve().parent
 NEEDS_PASSPHRASE_FIELD = False  # la pide install.sh
+CAN_UPDATE = False  # en Linux se actualiza con git
 RESTART_HINT = "¿has ejecutado install.sh?"
 REJECTED_HINT = "ejecuta install.sh con la actual"
 

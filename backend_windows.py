@@ -3,6 +3,7 @@ import ctypes, os, pathlib, subprocess, sys, time, winreg
 from ctypes import wintypes
 
 NEEDS_PASSPHRASE_FIELD = True
+CAN_UPDATE = True
 RESTART_HINT = "revisa el registro en %LOCALAPPDATA%\\arrival-titles"
 REJECTED_HINT = "escribe la actual en el configurador"
 TARGET = "arrival-titles/telemetry"
@@ -145,6 +146,67 @@ def stop(name):
             kernel32.CloseHandle(handle)
 
 
+def wait_for_exit(pid):
+    handle = kernel32.OpenProcess(0x00100000, False, pid)
+    if handle:
+        kernel32.WaitForSingleObject(handle, 30000)
+        kernel32.CloseHandle(handle)
+
+
+def install_dir():
+    return pathlib.Path(sys.executable).parent
+
+
+# --- actualizaciones ---------------------------------------------------------
+
+def _launch(args):
+    subprocess.Popen(args, creationflags=0x00000008 | 0x00000200, close_fds=True)
+
+
+def update(found):
+    """Baja la versión nueva y deja que ella sustituya a esta. Quien llama debe salir."""
+    import updater
+    new = updater.download(found, runtime_dir() / "update")
+    stop("watch")
+    stop("run")
+    _launch([str(new / "ArrivalTitles.exe"), "--apply", str(install_dir()), str(os.getpid())])
+
+
+def apply_update(target, pid, start=True):
+    """Lo ejecuta la versión nueva, desde la carpeta de descarga."""
+    import updater
+    wait_for_exit(pid)
+    code = 0
+    try:
+        updater.install(install_dir(), target)
+    except OSError as e:
+        (runtime_dir() / "update-error.txt").write_text(f"{updater.VERSION}: {e}", encoding="utf-8")
+        code = 1
+    if start:  # también si falló: vuelve a arrancar lo que había
+        _launch([str(pathlib.Path(target) / "ArrivalTitles.exe"), "--watch" if autostart_enabled() else "--run"])
+    return code
+
+
+def auto_update():
+    """Desde el vigilante, con el juego cerrado. True si hay que salir."""
+    import settings
+    import updater
+    if not getattr(sys, "frozen", False) or not settings.load()["auto_update"]:
+        return False
+    if is_app_process(_pid("configure")):
+        return False
+    try:
+        found = updater.check()
+        failed = runtime_dir() / "update-error.txt"
+        if not found or (failed.exists() and failed.read_text("utf-8").startswith(found[0].lstrip("v") + ":")):
+            return False
+        update(found)
+        return True
+    except Exception as e:  # sin red o descarga rota: se reintenta más tarde
+        (runtime_dir() / "update.log").write_text(repr(e), encoding="utf-8")
+        return False
+
+
 def command(mode):
     if getattr(sys, "frozen", False):
         return [sys.executable, mode]
@@ -212,9 +274,13 @@ def watch():
     """El programa solo corre mientras Star Citizen está abierto."""
     if not single_instance("watch"):
         return
-    running = None
+    running, next_check = None, 0
     while True:
         now = game_running()
+        if not now and time.monotonic() >= next_check:
+            next_check = time.monotonic() + 6 * 3600
+            if auto_update():
+                return
         if now != running:
             if now:
                 spawn("--run")

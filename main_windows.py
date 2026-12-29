@@ -5,7 +5,9 @@ import backend
 
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
-    if mode == "--watch":
+    if mode == "--apply":
+        sys.exit(backend.apply_update(sys.argv[2], int(sys.argv[3]), "--no-start" not in sys.argv))
+    elif mode == "--watch":
         backend.watch()  # sin cargar Qt: apenas consume
     elif mode == "--run":
         if backend.single_instance("run"):

@@ -2,6 +2,7 @@
 """Configurador: estado, arranque, tema, tamaño, posición, colores y estilo."""
 import backend
 import settings
+import updater
 import status as service
 from themes import THEMES
 from overlay import Overlay, app_for_overlay
@@ -79,6 +80,37 @@ def main():
     form.addRow("Último lugar", where)
     form.addRow(row)
     form.addRow("Arranque", autostart)
+
+    auto_update = QCheckBox("Actualizar automáticamente (con el juego cerrado)", checked=data["auto_update"])
+    if backend.CAN_UPDATE:
+        update_button = QPushButton("Buscar actualizaciones")
+        form.addRow("Versión", QLabel(updater.VERSION))
+        form.addRow("", auto_update)
+        form.addRow("", update_button)
+
+        def save_auto_update(on):
+            settings.save({**settings.load(), "auto_update": on})
+
+        def check_updates():
+            status.setText("Buscando…")
+            app.processEvents()
+            try:
+                found = updater.check()
+                if not found:
+                    status.setText("Tienes la última versión.")
+                elif QMessageBox.question(window, "Arrival Titles",
+                                          f"Hay una versión nueva ({found[0]}). ¿Instalarla?") == QMessageBox.Yes:
+                    status.setText("Descargando…")
+                    app.processEvents()
+                    backend.update(found)
+                    app.quit()
+                else:
+                    status.setText("")
+            except Exception as e:  # sin red, o GitHub no responde
+                status.setText(f"No se pudo actualizar: {e}")
+
+        auto_update.clicked.connect(save_auto_update)
+        update_button.clicked.connect(check_updates)
 
     if backend.NEEDS_PASSPHRASE_FIELD:
         secret = QLineEdit(echoMode=QLineEdit.Password)
@@ -187,7 +219,7 @@ def main():
 
 
     def current():
-        return {"theme": theme.currentData(), "size": size.value(), "title_size": title_size.value(), "subtitle_size": subtitle_size.value(), "screen": screen.currentData(), "position": position.currentData(),
+        return {"auto_update": auto_update.isChecked(), "theme": theme.currentData(), "size": size.value(), "title_size": title_size.value(), "subtitle_size": subtitle_size.value(), "screen": screen.currentData(), "position": position.currentData(),
                 "x": offset_x.value(), "y": offset_y.value(), "align": align.currentData(),
                 "effects": effects.isChecked(), "shadow": shadow.isChecked(), "colors": dict(colors)}
 

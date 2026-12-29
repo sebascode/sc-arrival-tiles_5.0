@@ -7,7 +7,7 @@ from themes import SYSTEM_COLORS, THEMES
 PATH = backend.config_dir() / "config.json"
 POSITIONS = ("lower", "top", "center", "bottom", "left", "right")
 ALIGNMENTS = ("auto", "left", "center", "right")
-DEFAULTS = {"theme": "original", "size": 100, "title_size": 100, "subtitle_size": 100, "screen": "", "position": "lower", "x": 0, "y": 0, "align": "auto", "effects": True, "shadow": True,
+DEFAULTS = {"auto_update": True, "theme": "original", "size": 100, "title_size": 100, "subtitle_size": 100, "screen": "", "position": "lower", "x": 0, "y": 0, "align": "auto", "effects": True, "shadow": True,
             "colors": dict(SYSTEM_COLORS)}
 
 
@@ -18,7 +18,7 @@ def load():
         data = json.loads(PATH.read_text())
         if data.get("left") is True:  # ajuste antiguo
             result["align"] = "left"
-        for key in ("theme", "screen", "position", "x", "y", "align", "effects", "shadow", "size", "title_size", "subtitle_size"):
+        for key in ("auto_update", "theme", "screen", "position", "x", "y", "align", "effects", "shadow", "size", "title_size", "subtitle_size"):
             if type(data.get(key)) is type(DEFAULTS[key]):
                 result[key] = data[key]
         for system, color in data.get("colors", {}).items():

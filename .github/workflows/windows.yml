@@ -4,7 +4,7 @@ on:
   push:
     tags: ["v*"]
 permissions:
-  contents: read
+  contents: write  # para publicar al subir una etiqueta
 jobs:
   build:
     runs-on: windows-latest
@@ -13,9 +13,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Poner la versión de la etiqueta
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: Set-Content version.py ('VERSION = "{0}"' -f $env:GITHUB_REF_NAME.TrimStart('v'))
       - run: ./build_windows.ps1
         shell: pwsh
       - uses: actions/upload-artifact@v4
         with:
           name: ArrivalTitles-windows
           path: dist/ArrivalTitles
+      - name: Publicar
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME dist/ArrivalTitles-windows.zip dist/ArrivalTitles-windows.zip.sha256 --title $env:GITHUB_REF_NAME --notes-file LEEME-Windows.txt

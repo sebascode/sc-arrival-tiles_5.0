@@ -12,8 +12,14 @@ CÓMO USARLO
 
 Windows puede avisar de que no conoce al editor: el programa no está firmado.
 
+ACTUALIZACIONES
+Con el juego cerrado, el programa mira si hay una versión nueva en GitHub y la instala solo.
+Puedes desactivarlo en el configurador y usar "Buscar actualizaciones".
+No lo pongas en "Archivos de programa": no podría actualizarse.
+
 QUÉ HACE CON TUS DATOS
-Solo lee la telemetría del juego en tu propio PC (127.0.0.1). No envía nada a ningún sitio.
+Solo lee la telemetría del juego en tu propio PC (127.0.0.1) y no la envía a ningún sitio.
+Para buscar actualizaciones consulta GitHub, que ve tu dirección IP como en cualquier descarga.
 Guarda la passphrase en el Administrador de credenciales de Windows, tus ajustes en
 %APPDATA%\arrival-titles y el último lugar y un registro en %LOCALAPPDATA%\arrival-titles.
 El botón "Desinstalar" quita el arranque y borra la passphrase; después borra la carpeta.
