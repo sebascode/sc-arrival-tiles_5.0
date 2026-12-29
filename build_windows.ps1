@@ -4,7 +4,7 @@ function Run { & $args[0] $args[1..($args.Length - 1)]; if ($LASTEXITCODE) { thr
 
 Run python -m pip install -q -r requirements.txt "pyinstaller>=6,<7"
 New-Item -ItemType Directory -Force gen | Out-Null
-$protos = (Get-ChildItem sdk/proto/sc/game/telemetry/v1/*.proto).FullName
+$protos = (Get-ChildItem sdk/proto/sc/game/telemetry/v1/*.proto).Name | ForEach-Object { "sdk/proto/sc/game/telemetry/v1/$_" }
 Run python -m grpc_tools.protoc -Isdk/proto --python_out=gen --grpc_python_out=gen @protos
 Run python -m unittest -q test_places
 
