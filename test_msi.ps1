@@ -20,6 +20,7 @@ if (-not $test.WaitForExit(90000) -or $test.ExitCode) { Get-Content $report; thr
 Write-Output "msi instalar: ok"
 
 # Actualizar: con el arranque puesto, el vigilante vuelve a quedar corriendo.
+if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
 Set-ItemProperty $run -Name ArrivalTitles -Value "C:\viejo\ArrivalTitles.exe --watch"
 wix build installer.wxs -d Version=99.0.0 -d Source=dist/ArrivalTitles -arch x64 -o "$env:RUNNER_TEMP\next.msi"
 if ($LASTEXITCODE) { throw "No se compiló el MSI de prueba" }
