@@ -5,7 +5,8 @@ independiente, sin respaldo de RSI ni de Cloud Imperium Games. Gratuito, sin anu
 
 ## Dejarlo corriendo
 
-    ./install.sh                     # una vez: pide la passphrase y arranca con tu sesión
+    ./install.sh                     # una vez: pide la passphrase; arranca y se cierra con el juego
+    ./autostart.sh off               # o que corra desde que inicias sesión (también en el configurador)
     journalctl --user -u arrival-titles -f
     systemctl --user restart arrival-titles    # tras cambiar el código
     ./uninstall.sh
@@ -19,6 +20,12 @@ La passphrase se guarda en el llavero del sistema. Sin instalar: `.venv/bin/pyth
 Estado de la conexión y último lugar (con botones para relanzar el título y reiniciar el servicio),
 tamaño (general, título y subtítulo), monitor, posición (con ajuste X/Y), alineación, color por sistema, efectos y sombra. `install.sh` también lo añade
 al menú de aplicaciones.
+
+## Temas
+
+Por sistema (el original), Desierto, Flota, Saga y Cruzada, cada uno con sus ajustes. Los cuatro
+últimos se inspiran en sagas conocidas, sin usar sus logos, arte ni fuentes; no tienen relación con
+sus propietarios. Fuentes en `fonts/`, todas OFL.
 
 ## Pruebas
 

@@ -7,6 +7,7 @@ import math, pathlib, random
 from dataclasses import dataclass
 
 from PySide6.QtCore import QPointF, QRectF, Qt
+from themes import THEMES
 from PySide6.QtGui import QBrush, QColor, QFont, QFontDatabase, QFontMetricsF, QImage, QLinearGradient, QPainter, QPainterPath, QPen
 
 INK = QColor(252, 250, 247)
@@ -33,11 +34,12 @@ def _ease(u):
     return u * u * (3 - 2 * u)
 
 
-def _line(text, size, gap, weight):
+def _line(text, size, gap, weight, family="Barlow"):
     """Letras sueltas con espaciado ancho, para poder animarlas una a una."""
-    font = QFont("Barlow")
+    font = QFont(family)
     font.setPixelSize(size)
-    font.setWeight(weight)
+    font.setWeight(QFont.Weight(weight))
+    font.setVariableAxis(QFont.Tag("wght"), weight)
     metrics = QFontMetricsF(font)
     letters, whole, x = [], QPainterPath(), 0.0
     whole.setFillRule(Qt.WindingFill)
@@ -58,14 +60,19 @@ def _pen(color, width):
 
 class Title:
     def __init__(self, place, effects=True, shadow=True, align="center", accent=None,
-                 title_size=100, subtitle_size=100):
-        self.style = place.system if effects else "simple"
+                 title_size=100, subtitle_size=100, theme="original"):
+        look = THEMES[theme]
+        self.theme, self.ink = theme, QColor(look["ink"])
+        self.style = (look["effect"] or place.system) if effects else "simple"
         self.accent = QColor(accent) if accent else ACCENTS[place.system]
         self.shadow, self.align = shadow, align
         long = len(place.name) >= 18
         self.title_factor, self.context_factor = title_size / 100, subtitle_size / 100
-        self.letters, self.title = _line(place.name.upper(), 100, 18 if long else 30, QFont.Medium)
-        _, self.context = _line(place.context.upper(), 39 if long else 29, 10, QFont.DemiBold)
+        gap, context_gap = look["gaps"]
+        self.letters, self.title = _line(place.name.upper(), 100, gap or (18 if long else 30),
+                                         look["weights"][0], look["font"])
+        _, self.context = _line(place.context.upper(), 39 if long else 29, context_gap,
+                                look["weights"][1], look["font"])
         self.duration = 4.0 if self.style == "simple" else 6.2
         self._cache = {}
 
@@ -91,7 +98,7 @@ class Title:
             if ghost:
                 p.fillPath(self.title, QColor(*ghost))
             else:
-                self._draw(p, self.title, INK)
+                self._draw(p, self.title, self.ink)
             p.end()
             self._cache[key] = area, image
         return self._cache[key]
@@ -116,16 +123,36 @@ class Title:
         p.translate(w * {"left": 0.065, "center": 0.5, "right": 0.935}[self.align], h / 2 - (28 * base if has_context else 0))
         p.setOpacity(fade)
         p.save()
-        p.scale(title_scale, title_scale)
+        if self.style == "recede":  # llega grande y se va alejando
+            zoom = 1 + 0.35 * (1 - _ease(t / 1.6)) - 0.05 * t / self.duration
+            p.scale(title_scale * zoom, title_scale * zoom)
+            p.setOpacity(fade * _ease(t / 0.8))
+        elif self.style == "stamp":  # cae como un sello
+            zoom = 1 + 0.28 * (1 - min(1.0, t / 0.32)) ** 2
+            p.scale(title_scale * zoom, title_scale * zoom)
+            p.setOpacity(fade * min(1.0, t / 0.2))
+        else:
+            p.scale(title_scale, title_scale)
         p.translate(start(b), -b.y() - b.height() / 2)
         if self.style == "stanton":
             self._stagger(p, t, fade)
         elif self.style == "pyro":
             self._glitch(p, b, t, fade)
+        elif self.style == "sand":
+            self._sand(p, t, fade)
+        elif self.style == "console":
+            p.setClipRect(QRectF(b.left() - 10, b.top() - 10, (b.width() + 20) * _ease((t - 0.35) / 0.9),
+                                 b.height() + 24), Qt.IntersectClip)
+            self._draw(p, self.title, self.ink)
+        elif self.style == "stamp":
+            self._draw(p, self.title, self.ink)
+            if 0.2 < t < 0.9:  # destello del golpe
+                p.setOpacity(fade * (1 - _ease((t - 0.2) / 0.7)))
+                p.fillPath(self.title, self.accent)
         elif self.style == "nyx" and t < 2.2:
             self._eclipse(p, b, t, fade)
         else:
-            self._draw(p, self.title, INK)
+            self._draw(p, self.title, self.ink)
         p.restore()
         if has_context:
             p.setOpacity(fade * (1 if self.style == "simple" else _ease((t - 0.52) / 1.02)))
@@ -134,6 +161,8 @@ class Title:
             p.translate(start(c), -c.y())
             self._draw(p, self.context, self.accent)
         p.restore()
+        if self.theme in ("desert", "fleet", "crusade"):
+            self._ornament(p, w, h, base, b, c, title_scale, context_scale, t, fade)
 
     def _stagger(self, p, t, fade):
         for i, letter in enumerate(self.letters):
@@ -143,10 +172,55 @@ class Title:
                 p.setOpacity(fade * a * 0.36 * (1 - a))
                 p.strokePath(moved, _pen(self.accent, 13))
             p.setOpacity(fade * a)
-            self._draw(p, moved, INK)
+            self._draw(p, moved, self.ink)
             if a < 1:
                 p.setOpacity(fade * a * (1 - a * a))
                 p.strokePath(moved, _pen(self.accent, 5))
+
+    def _sand(self, p, t, fade):
+        """Las letras se juntan desde el viento, cada una a su ritmo."""
+        rng = random.Random(7)
+        for letter in self.letters:
+            a = _ease((t - rng.random() * 0.9) / 1.5)
+            p.setOpacity(fade * a)
+            self._draw(p, letter.translated((1 - a) * rng.uniform(40, 150), (1 - a) * rng.uniform(-30, 30)),
+                       self.ink)
+
+    def _ornament(self, p, w, h, base, b, c, title_scale, context_scale, t, fade):
+        """Líneas propias del tema, encima y debajo del texto."""
+        grow = 1.0 if self.style == "simple" else _ease((t - 0.2) / 1.2)
+        middle = h / 2 - 28 * base
+        half = b.height() / 2 * title_scale
+        below = middle + half + 37 * base + c.height() * context_scale
+        width = max(b.width() * title_scale, c.width() * context_scale)
+        anchor = w * {"left": 0.065, "center": 0.5, "right": 0.935}[self.align]
+        left = anchor - width * {"left": 0, "center": 0.5, "right": 1}[self.align]
+        p.save()
+        p.setOpacity(fade)
+        p.setPen(Qt.NoPen)
+        p.setBrush(self.accent)
+        line = width * grow
+        x = left + (width - line) / 2
+        if self.theme == "desert":  # una línea fina entre el nombre y el lugar
+            p.drawRect(QRectF(x, middle + half + 17 * base, line, max(1.0, 1.6 * base)))
+        elif self.theme == "fleet":  # barras redondeadas de consola
+            tall, x = 12 * base, left
+            for y, parts in ((middle - half - 26 * base, ((0, 0.16), (0.17, 0.72), (0.73, 1))),
+                             (below + 18 * base, ((0, 0.55), (0.56, 0.68), (0.69, 1)))):
+                for i, (start, end) in enumerate(parts):
+                    shown = min(end, grow) - start
+                    if shown > 0:
+                        p.setBrush(self.accent if i != 1 else self.ink)
+                        p.drawRoundedRect(QRectF(x + width * start, y, width * shown, tall), tall / 2, tall / 2)
+        else:  # filetes con un rombo en el centro
+            for y in (middle - half - 24 * base, below + 24 * base):
+                p.drawRect(QRectF(x, y, line, max(1.0, 2.2 * base)))
+                p.save()
+                p.translate(left + width / 2, y + 1.1 * base)
+                p.rotate(45)
+                p.drawRect(QRectF(-8 * base, -8 * base, 16 * base, 16 * base))
+                p.restore()
+        p.restore()
 
     def _eclipse(self, p, b, t, fade):
         end = b.left() - 120 + (b.width() + 240) * _ease(t / 2.2)
@@ -161,7 +235,7 @@ class Title:
             return QBrush(g)
 
         p.strokePath(self.title, _pen(reveal(EDGE), 3.2))
-        p.fillPath(self.title, reveal(INK))
+        p.fillPath(self.title, reveal(self.ink))
         shine = QLinearGradient(end - 115, 0, end + 29, 0)
         clear = QColor(self.accent)
         clear.setAlpha(0)
@@ -201,7 +275,7 @@ class Title:
             beat = (t - 1.05) / 0.83
             index, pulse = int(beat), (beat - int(beat)) / 0.23
             if pulse >= 1:
-                self._draw(p, self.title, INK)
+                self._draw(p, self.title, self.ink)
             else:
                 top = b.top() + b.height() * (0.15 + 0.7 * ((index * 37 + 13) % 100) / 100)
                 shift = (1.4 if index % 2 == 0 else -1.4) * math.sin(math.pi * pulse)

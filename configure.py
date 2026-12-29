@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Configurador: estado, tamaño, monitor, colores y estilo."""
+"""Configurador: estado, arranque, tema, tamaño, posición, colores y estilo."""
+import pathlib
+
 import settings
 import status as service
+from themes import THEMES
 from overlay import Overlay, app_for_overlay
 from preview import SAMPLES
 from title import Place
@@ -28,6 +31,30 @@ replay, restart = QPushButton("Relanzar título"), QPushButton("Reiniciar")
 last_place = None
 
 
+def with_game():
+    """¿Está puesto el arranque junto a Star Citizen?"""
+    return (pathlib.Path.home() / ".config/systemd/user/graphical-session.target.wants/arrival-titles-watch.service").exists()
+
+
+autostart = QCheckBox("Iniciar con Star Citizen (se cierra al salir del juego)", checked=with_game())
+
+
+def set_autostart(on):
+    autostart.setEnabled(False)
+    process = QProcess(window)
+
+    def done(code, _):
+        autostart.setEnabled(True)
+        autostart.setChecked(with_game())
+        status.setText("Cambiado." if code == 0 else "No se pudo: ¿has ejecutado install.sh?")
+
+    process.finished.connect(done)
+    process.start(str(pathlib.Path(__file__).resolve().parent / "autostart.sh"), ["on" if on else "off"])
+
+
+autostart.clicked.connect(set_autostart)
+
+
 def refresh():
     global last_place
     data = service.read()
@@ -35,7 +62,7 @@ def refresh():
     if state == "rejected":
         connection.setText("🔴 Passphrase rechazada: ejecuta install.sh")
     elif not data["running"]:
-        connection.setText("⚪ Detenido")
+        connection.setText("⚪ Esperando a que abras Star Citizen" if with_game() else "⚪ Detenido")
     elif state == "connected":
         connection.setText("🟢 Conectado al juego")
     else:
@@ -59,7 +86,7 @@ def restart_service():
         refresh()
 
     process.finished.connect(done)
-    process.start("systemctl", ["--user", "restart", "arrival-titles.service"])
+    process.start("systemctl", ["--user", "try-restart" if with_game() else "restart", "arrival-titles.service"])
 
 
 replay.clicked.connect(lambda: overlay.show_place(last_place, current()))
@@ -70,6 +97,7 @@ row.addWidget(restart)
 form.addRow("Estado", connection)
 form.addRow("Último lugar", where)
 form.addRow(row)
+form.addRow("Arranque", autostart)
 
 def slider(key, label, maximum):
     bar = QSlider(Qt.Horizontal, minimum=50, maximum=maximum, value=data[key])
@@ -81,6 +109,12 @@ def slider(key, label, maximum):
     form.addRow(label, row)
     return bar
 
+
+theme = QComboBox()
+for key, look in THEMES.items():
+    theme.addItem(look["label"], key)
+theme.setCurrentIndex(theme.findData(data["theme"]))
+form.addRow("Tema", theme)
 
 size = slider("size", "Tamaño general", 200)
 title_size = slider("title_size", "Tamaño del título", 250)
@@ -134,7 +168,7 @@ def pick(system):
 
 
 def current():
-    return {"size": size.value(), "title_size": title_size.value(), "subtitle_size": subtitle_size.value(), "screen": screen.currentData(), "position": position.currentData(),
+    return {"theme": theme.currentData(), "size": size.value(), "title_size": title_size.value(), "subtitle_size": subtitle_size.value(), "screen": screen.currentData(), "position": position.currentData(),
             "x": offset_x.value(), "y": offset_y.value(), "align": align.currentData(),
             "effects": effects.isChecked(), "shadow": shadow.isChecked(), "colors": dict(colors)}
 
@@ -150,27 +184,36 @@ for system, label in NAMES.items():
     row.addWidget(test)
     form.addRow(f"Color {label}", row)
 
-effects = QCheckBox("Efectos por sistema", checked=data["effects"])
+effects = QCheckBox("Animaciones", checked=data["effects"])
 shadow = QCheckBox("Sombra", checked=data["shadow"])
 for box in (effects, shadow):
     form.addRow("", box)
 
 
-def restore():
-    colors.update(settings.DEFAULTS["colors"])
+def apply_theme(*_):
+    """Cada tema viene con sus ajustes; el monitor se respeta."""
+    look = THEMES[theme.currentData()]["defaults"]
+    colors.update(look["colors"])
     for system in NAMES:
         paint_swatch(system)
     for key, bar in (("size", size), ("title_size", title_size), ("subtitle_size", subtitle_size)):
-        bar.setValue(settings.DEFAULTS[key])
+        bar.setValue(look[key])
+    position.setCurrentIndex(position.findData(look["position"]))
+    align.setCurrentIndex(align.findData(look["align"]))
+    offset_x.setValue(look["x"])
+    offset_y.setValue(look["y"])
+    debounce.start()
+
+
+def restore():
+    """Vuelve a los ajustes de fábrica del tema elegido."""
+    apply_theme()
     screen.setCurrentIndex(0)
-    position.setCurrentIndex(0)
-    align.setCurrentIndex(0)
-    offset_x.setValue(0)
-    offset_y.setValue(0)
     effects.setChecked(True)
     shadow.setChecked(True)
 
 
+theme.activated.connect(apply_theme)
 status = QLabel()
 
 
@@ -195,7 +238,7 @@ for signal in (size.valueChanged, title_size.valueChanged, subtitle_size.valueCh
     signal.connect(lambda _: debounce.start())
 
 row = QHBoxLayout()
-for text, action in (("Valores originales", restore), ("Guardar", store)):
+for text, action in (("Valores del tema", restore), ("Guardar", store)):
     button = QPushButton(text)
     button.clicked.connect(action)
     row.addWidget(button)

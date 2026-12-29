@@ -3,6 +3,7 @@
 import argparse
 
 import settings
+from themes import THEMES
 from overlay import Overlay, app_for_overlay
 from title import Place
 from PySide6.QtCore import QTimer
@@ -18,6 +19,7 @@ def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("systems", nargs="*", help="stanton, nyx, pyro (por defecto, los tres)")
     args.add_argument("--wait", type=float, default=5, help="segundos para volver al juego")
+    args.add_argument("--theme", choices=list(THEMES), help="por defecto, el guardado")
     a = args.parse_args()
     names = a.systems or list(SAMPLES)
     if unknown := set(names) - set(SAMPLES):
@@ -25,6 +27,8 @@ def main():
 
     app = app_for_overlay()
     overlay, queue, options = Overlay(), [SAMPLES[n] for n in names], settings.load()
+    if a.theme:
+        options.update(THEMES[a.theme]["defaults"], theme=a.theme)
 
     def next_title():
         if queue:

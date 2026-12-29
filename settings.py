@@ -1,11 +1,13 @@
 """Ajustes en ~/.config/arrival-titles/config.json."""
 import json, os, pathlib
 
+from themes import SYSTEM_COLORS, THEMES
+
 PATH = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config") / "arrival-titles" / "config.json"
 POSITIONS = ("lower", "top", "center", "bottom", "left", "right")
 ALIGNMENTS = ("auto", "left", "center", "right")
-DEFAULTS = {"size": 100, "title_size": 100, "subtitle_size": 100, "screen": "", "position": "lower", "x": 0, "y": 0, "align": "auto", "effects": True, "shadow": True,
-            "colors": {"stanton": "#6ff0b5", "nyx": "#6ddcff", "pyro": "#ffb748"}}
+DEFAULTS = {"theme": "original", "size": 100, "title_size": 100, "subtitle_size": 100, "screen": "", "position": "lower", "x": 0, "y": 0, "align": "auto", "effects": True, "shadow": True,
+            "colors": dict(SYSTEM_COLORS)}
 
 
 def load():
@@ -15,7 +17,7 @@ def load():
         data = json.loads(PATH.read_text())
         if data.get("left") is True:  # ajuste antiguo
             result["align"] = "left"
-        for key in ("screen", "position", "x", "y", "align", "effects", "shadow", "size", "title_size", "subtitle_size"):
+        for key in ("theme", "screen", "position", "x", "y", "align", "effects", "shadow", "size", "title_size", "subtitle_size"):
             if type(data.get(key)) is type(DEFAULTS[key]):
                 result[key] = data[key]
         for system, color in data.get("colors", {}).items():
@@ -27,7 +29,7 @@ def load():
     result["size"] = min(200, max(50, result["size"]))
     for key in ("title_size", "subtitle_size"):
         result[key] = min(250, max(50, result[key]))
-    for key, valid in (("position", POSITIONS), ("align", ALIGNMENTS)):
+    for key, valid in (("theme", tuple(THEMES)), ("position", POSITIONS), ("align", ALIGNMENTS)):
         if result[key] not in valid:
             result[key] = DEFAULTS[key]
     return result

@@ -39,6 +39,5 @@ Icon=preferences-desktop
 Categories=Game;
 DESKTOP
 systemctl --user daemon-reload
-systemctl --user enable arrival-titles.service
-systemctl --user restart arrival-titles.service
-echo "En marcha. Registro: journalctl --user -u arrival-titles -f"
+./autostart.sh on
+echo "Instalado: arranca con Star Citizen. Registro: journalctl --user -u arrival-titles -f"

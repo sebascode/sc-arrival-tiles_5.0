@@ -47,7 +47,7 @@ class Overlay(QWidget):
             align = position if position in ("left", "right") else "center"
         self.play(Title(place, options["effects"], options["shadow"], align,
                         options["colors"][place.system],
-                        options["title_size"], options["subtitle_size"]))
+                        options["title_size"], options["subtitle_size"], options["theme"]))
 
     def play(self, title):
         self._title = title
