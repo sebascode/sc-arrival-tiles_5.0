@@ -1,0 +1,38 @@
+# arrival-titles
+
+Títulos cinematográficos al llegar a un lugar de Star Citizen, en Linux. **No oficial**: proyecto
+independiente, sin respaldo de RSI ni de Cloud Imperium Games. Gratuito, sin anuncios ni patrocinios.
+
+## Dejarlo corriendo
+
+    ./install.sh                     # una vez: pide la passphrase y arranca con tu sesión
+    journalctl --user -u arrival-titles -f
+    systemctl --user restart arrival-titles    # tras cambiar el código
+    ./uninstall.sh
+
+La passphrase se guarda en el llavero del sistema. Sin instalar: `.venv/bin/python app.py`.
+
+## Configurar
+
+    .venv/bin/python configure.py
+
+Tamaño, monitor, color por sistema, alineación, efectos y sombra. `install.sh` también lo añade
+al menú de aplicaciones.
+
+## Pruebas
+
+    ./setup.sh
+    .venv/bin/python test_telemetry.py   # con el juego abierto y Game Telemetry en Yes
+    .venv/bin/python test_overlay.py     # y vuelve al juego (ventana o sin bordes)
+
+En el juego: Options → Comms, FOIP, VR & Head Tracking: Local Services Access = Local Only,
+Game Telemetry = Yes. Deja Game Telemetry Actions en Off.
+
+## Créditos y licencias
+
+Basado en la idea y el comportamiento de
+[sc-cinematic-location-titles](https://github.com/BTTN-Holdings/sc-cinematic-location-titles)
+(BTTN Holdings LLC, Apache 2.0), a su vez inspirado por u/plot12340.
+`sdk/` son materiales de Cloud Imperium Games sin cambios, con su propia licencia (`sdk/LICENSE`).
+El diseño y las animaciones de `title.py` están adaptados de ese proyecto; `LICENSE-upstream` y
+`NOTICE-upstream` son los suyos. La fuente Barlow va en `fonts/` con su licencia (OFL).
