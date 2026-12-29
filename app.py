@@ -10,6 +10,7 @@ import grpc
 from sc.game.telemetry.v1 import api_pb2, api_pb2_grpc
 
 import settings
+import status
 from overlay import Overlay, app_for_overlay
 from places import ArrivalTracker
 from PySide6.QtCore import QObject, Signal
@@ -33,7 +34,8 @@ class Bridge(QObject):
 
 
 def listen(bridge, phrase, port):
-    waiting = False
+    waiting, last, at = False, None, ""
+    status.write("waiting")
     while True:
         tracker, connected = ArrivalTracker(), False
         try:
@@ -44,18 +46,23 @@ def listen(bridge, phrase, port):
                     if not connected:
                         connected, waiting = True, False
                         print("Conectado al juego.", flush=True)
+                        status.write("connected", last, at)
                     if place := tracker.read(frame.actor.state.location.hierarchy, time.monotonic()):
                         print(f"{place.name}  |  {place.context}", flush=True)
+                        last, at = place, time.strftime("%H:%M:%S")
+                        status.write("connected", last, at)
                         bridge.arrived.emit(place)
         except grpc.RpcError as e:
             if e.code() == grpc.StatusCode.UNAUTHENTICATED:
                 print("Passphrase rechazada.", flush=True)
                 notify("Passphrase rechazada. Vuelve a ejecutar install.sh con la actual.")
+                status.write("rejected", last, at)
                 bridge.failed.emit()
                 return
             if not waiting:
                 waiting = True
                 print(f"Esperando al juego ({e.code().name}).", flush=True)
+        status.write("waiting", last, at)
         time.sleep(3)
 
 

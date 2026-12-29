@@ -34,13 +34,20 @@ class Overlay(QWidget):
         screens = QApplication.screens()
         chosen = next((s for s in screens if s.name() == options["screen"]), QApplication.primaryScreen())
         g, factor = chosen.geometry(), options["size"] / 100
-        # Al 100 %: 80 % del ancho y 28 % del alto, centrado al 71 % de la pantalla.
+        # Al 100 %: 80 % del ancho y 28 % del alto de la pantalla.
         w = min(g.width(), round(g.width() * 0.8 * factor))
         h = round(g.height() * 0.28 * factor)
-        y = min(g.y() + round(g.height() * 0.71) - h // 2, g.y() + g.height() - h)
-        self.setGeometry(g.x() + (g.width() - w) // 2, y, w, h)
-        self.play(Title(place, options["effects"], options["shadow"], options["left"],
-                        options["colors"][place.system]))
+        position = options["position"]
+        x = {"left": 0, "right": g.width() - w}.get(position, (g.width() - w) // 2)
+        y = {"top": 0, "bottom": g.height() - h, "lower": min(round(g.height() * 0.71) - h // 2, g.height() - h)}.get(
+            position, (g.height() - h) // 2)
+        self.setGeometry(g.x() + x + options["x"], g.y() + y + options["y"], w, h)
+        align = options["align"]
+        if align == "auto":
+            align = position if position in ("left", "right") else "center"
+        self.play(Title(place, options["effects"], options["shadow"], align,
+                        options["colors"][place.system],
+                        options["title_size"], options["subtitle_size"]))
 
     def play(self, title):
         self._title = title

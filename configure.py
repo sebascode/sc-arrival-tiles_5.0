@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Configurador: tamaño, monitor, colores y estilo."""
+"""Configurador: estado, tamaño, monitor, colores y estilo."""
 import settings
+import status as service
 from overlay import Overlay, app_for_overlay
 from preview import SAMPLES
-from PySide6.QtCore import Qt
+from title import Place
+from PySide6.QtCore import QProcess, Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QFormLayout, QHBoxLayout, QLabel,
-                               QPushButton, QSlider, QWidget)
+                               QPushButton, QSlider, QSpinBox, QWidget)
 
 NAMES = {"stanton": "Stanton", "nyx": "Nyx", "pyro": "Pyro"}
 
@@ -19,13 +21,70 @@ window.setWindowTitle("Arrival Titles")
 window.setMinimumWidth(460)
 form = QFormLayout(window)
 
-size = QSlider(Qt.Horizontal, minimum=50, maximum=200, value=data["size"])
-size_label = QLabel(f"{data['size']} %")
-size.valueChanged.connect(lambda v: size_label.setText(f"{v} %"))
+connection, where = QLabel(), QLabel()
+where.setTextFormat(Qt.PlainText)  # el texto viene del juego
+where.setWordWrap(True)
+replay, restart = QPushButton("Relanzar título"), QPushButton("Reiniciar")
+last_place = None
+
+
+def refresh():
+    global last_place
+    data = service.read()
+    state = data.get("state")
+    if state == "rejected":
+        connection.setText("🔴 Passphrase rechazada: ejecuta install.sh")
+    elif not data["running"]:
+        connection.setText("⚪ Detenido")
+    elif state == "connected":
+        connection.setText("🟢 Conectado al juego")
+    else:
+        connection.setText("🟡 Esperando al juego")
+    try:
+        last_place = Place(**data["place"])
+        where.setText(f"{last_place.name}  ·  {last_place.context}  ({data['at']})")
+    except (KeyError, TypeError):
+        last_place = None
+        where.setText("Aún sin ubicación")
+    replay.setEnabled(last_place is not None and last_place.system in settings.DEFAULTS["colors"])
+
+
+def restart_service():
+    restart.setEnabled(False)
+    process = QProcess(window)
+
+    def done(code, _):
+        restart.setEnabled(True)
+        status.setText("Reiniciado." if code == 0 else "No se pudo reiniciar: ¿has ejecutado install.sh?")
+        refresh()
+
+    process.finished.connect(done)
+    process.start("systemctl", ["--user", "restart", "arrival-titles.service"])
+
+
+replay.clicked.connect(lambda: overlay.show_place(last_place, current()))
+restart.clicked.connect(restart_service)
 row = QHBoxLayout()
-row.addWidget(size)
-row.addWidget(size_label)
-form.addRow("Tamaño máximo", row)
+row.addWidget(replay)
+row.addWidget(restart)
+form.addRow("Estado", connection)
+form.addRow("Último lugar", where)
+form.addRow(row)
+
+def slider(key, label, maximum):
+    bar = QSlider(Qt.Horizontal, minimum=50, maximum=maximum, value=data[key])
+    value = QLabel(f"{data[key]} %", minimumWidth=50)
+    bar.valueChanged.connect(lambda v: value.setText(f"{v} %"))
+    row = QHBoxLayout()
+    row.addWidget(bar)
+    row.addWidget(value)
+    form.addRow(label, row)
+    return bar
+
+
+size = slider("size", "Tamaño general", 200)
+title_size = slider("title_size", "Tamaño del título", 250)
+subtitle_size = slider("subtitle_size", "Tamaño del subtítulo", 250)
 
 screen = QComboBox()
 screen.addItem("Principal", "")
@@ -33,6 +92,29 @@ for s in app.screens():
     screen.addItem(f"{s.name()}  ({s.size().width()}×{s.size().height()})", s.name())
 screen.setCurrentIndex(max(0, screen.findData(data["screen"])))
 form.addRow("Monitor", screen)
+
+
+def choices(key, labels):
+    box = QComboBox()
+    for value, label in labels:
+        box.addItem(label, value)
+    box.setCurrentIndex(box.findData(data[key]))
+    return box
+
+
+position = choices("position", [("lower", "Tercio inferior"), ("top", "Arriba"), ("center", "Centro"),
+                                ("bottom", "Abajo"), ("left", "Izquierda"), ("right", "Derecha")])
+align = choices("align", [("auto", "Según la posición"), ("left", "Izquierda"), ("center", "Centrado"),
+                          ("right", "Derecha")])
+offset_x = QSpinBox(minimum=-5000, maximum=5000, singleStep=100, value=data["x"], suffix=" px")
+offset_y = QSpinBox(minimum=-3000, maximum=3000, singleStep=100, value=data["y"], suffix=" px")
+row = QHBoxLayout()
+for label, box in (("X →", offset_x), ("Y ↓", offset_y)):
+    row.addWidget(QLabel(label))
+    row.addWidget(box, 1)
+form.addRow("Posición", position)
+form.addRow("Ajuste fino", row)
+form.addRow("Alineación", align)
 
 colors = dict(data["colors"])
 swatches = {}
@@ -52,7 +134,8 @@ def pick(system):
 
 
 def current():
-    return {"size": size.value(), "screen": screen.currentData(), "left": left.isChecked(),
+    return {"size": size.value(), "title_size": title_size.value(), "subtitle_size": subtitle_size.value(), "screen": screen.currentData(), "position": position.currentData(),
+            "x": offset_x.value(), "y": offset_y.value(), "align": align.currentData(),
             "effects": effects.isChecked(), "shadow": shadow.isChecked(), "colors": dict(colors)}
 
 
@@ -67,10 +150,9 @@ for system, label in NAMES.items():
     row.addWidget(test)
     form.addRow(f"Color {label}", row)
 
-left = QCheckBox("Alinear a la izquierda", checked=data["left"])
 effects = QCheckBox("Efectos por sistema", checked=data["effects"])
 shadow = QCheckBox("Sombra", checked=data["shadow"])
-for box in (left, effects, shadow):
+for box in (effects, shadow):
     form.addRow("", box)
 
 
@@ -78,9 +160,13 @@ def restore():
     colors.update(settings.DEFAULTS["colors"])
     for system in NAMES:
         paint_swatch(system)
-    size.setValue(settings.DEFAULTS["size"])
+    for key, bar in (("size", size), ("title_size", title_size), ("subtitle_size", subtitle_size)):
+        bar.setValue(settings.DEFAULTS[key])
     screen.setCurrentIndex(0)
-    left.setChecked(False)
+    position.setCurrentIndex(0)
+    align.setCurrentIndex(0)
+    offset_x.setValue(0)
+    offset_y.setValue(0)
     effects.setChecked(True)
     shadow.setChecked(True)
 
@@ -96,6 +182,18 @@ def store():
         status.setText(f"No se pudo guardar: {e.strerror}")
 
 
+def show_live():
+    """Al mover algo: se ve al momento, quieto (sin efectos) y sin guardar."""
+    place = last_place if last_place and last_place.system in NAMES else SAMPLES["nyx"]
+    overlay.show_place(place, {**current(), "effects": False})
+    status.setText("Sin guardar: las llegadas usan los ajustes anteriores.")
+
+
+debounce = QTimer(window, singleShot=True, interval=150, timeout=show_live)
+for signal in (size.valueChanged, title_size.valueChanged, subtitle_size.valueChanged, offset_x.valueChanged, offset_y.valueChanged, position.currentIndexChanged,
+               align.currentIndexChanged, screen.currentIndexChanged):
+    signal.connect(lambda _: debounce.start())
+
 row = QHBoxLayout()
 for text, action in (("Valores originales", restore), ("Guardar", store)):
     button = QPushButton(text)
@@ -103,5 +201,8 @@ for text, action in (("Valores originales", restore), ("Guardar", store)):
     row.addWidget(button)
 form.addRow(row)
 form.addRow(status)
+timer = QTimer(window, interval=1000, timeout=refresh)
+timer.start()
+refresh()
 window.show()
 app.exec()

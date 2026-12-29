@@ -2,7 +2,9 @@
 import json, os, pathlib
 
 PATH = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config") / "arrival-titles" / "config.json"
-DEFAULTS = {"size": 100, "screen": "", "left": False, "effects": True, "shadow": True,
+POSITIONS = ("lower", "top", "center", "bottom", "left", "right")
+ALIGNMENTS = ("auto", "left", "center", "right")
+DEFAULTS = {"size": 100, "title_size": 100, "subtitle_size": 100, "screen": "", "position": "lower", "x": 0, "y": 0, "align": "auto", "effects": True, "shadow": True,
             "colors": {"stanton": "#6ff0b5", "nyx": "#6ddcff", "pyro": "#ffb748"}}
 
 
@@ -11,7 +13,9 @@ def load():
     result = {**DEFAULTS, "colors": dict(DEFAULTS["colors"])}
     try:
         data = json.loads(PATH.read_text())
-        for key in ("screen", "left", "effects", "shadow", "size"):
+        if data.get("left") is True:  # ajuste antiguo
+            result["align"] = "left"
+        for key in ("screen", "position", "x", "y", "align", "effects", "shadow", "size", "title_size", "subtitle_size"):
             if type(data.get(key)) is type(DEFAULTS[key]):
                 result[key] = data[key]
         for system, color in data.get("colors", {}).items():
@@ -21,6 +25,11 @@ def load():
     except (OSError, ValueError, AttributeError):
         pass
     result["size"] = min(200, max(50, result["size"]))
+    for key in ("title_size", "subtitle_size"):
+        result[key] = min(250, max(50, result[key]))
+    for key, valid in (("position", POSITIONS), ("align", ALIGNMENTS)):
+        if result[key] not in valid:
+            result[key] = DEFAULTS[key]
     return result
 
 

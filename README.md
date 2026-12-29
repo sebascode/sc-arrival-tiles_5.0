@@ -16,7 +16,8 @@ La passphrase se guarda en el llavero del sistema. Sin instalar: `.venv/bin/pyth
 
     .venv/bin/python configure.py
 
-Tamaño, monitor, color por sistema, alineación, efectos y sombra. `install.sh` también lo añade
+Estado de la conexión y último lugar (con botones para relanzar el título y reiniciar el servicio),
+tamaño (general, título y subtítulo), monitor, posición (con ajuste X/Y), alineación, color por sistema, efectos y sombra. `install.sh` también lo añade
 al menú de aplicaciones.
 
 ## Pruebas

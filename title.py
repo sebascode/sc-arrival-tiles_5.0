@@ -57,14 +57,15 @@ def _pen(color, width):
 
 
 class Title:
-    def __init__(self, place, effects=True, shadow=True, left=False, accent=None):
+    def __init__(self, place, effects=True, shadow=True, align="center", accent=None,
+                 title_size=100, subtitle_size=100):
         self.style = place.system if effects else "simple"
         self.accent = QColor(accent) if accent else ACCENTS[place.system]
-        self.shadow, self.left = shadow, left
+        self.shadow, self.align = shadow, align
         long = len(place.name) >= 18
+        self.title_factor, self.context_factor = title_size / 100, subtitle_size / 100
         self.letters, self.title = _line(place.name.upper(), 100, 18 if long else 30, QFont.Medium)
         _, self.context = _line(place.context.upper(), 39 if long else 29, 10, QFont.DemiBold)
-        self.width = max(1.0, self.title.boundingRect().width(), self.context.boundingRect().width())
         self.duration = 4.0 if self.style == "simple" else 6.2
         self._cache = {}
 
@@ -97,8 +98,11 @@ class Title:
 
     def paint(self, p: QPainter, w, h, t):
         p.setRenderHint(QPainter.Antialiasing)
-        scale = min(h / 430, w * 0.87 / self.width)
         b, c = self.title.boundingRect(), self.context.boundingRect()
+        # Cada línea tiene su escala y su tope de ancho: una no encoge a la otra.
+        base = min(h / 430, w * 0.87 / max(1.0, b.width(), c.width()))
+        title_scale = min(base * self.title_factor, w * 0.87 / max(1.0, b.width()))
+        context_scale = min(base * self.context_factor, w * 0.87 / max(1.0, c.width()))
         has_context = not self.context.isEmpty()
         if self.style == "simple":
             fade = min(1.0, max(0.0, min(t, self.duration - t) / 0.2))
@@ -106,13 +110,13 @@ class Title:
             fade = _ease((self.duration - t) / 1.25)
 
         def start(rect):
-            return -rect.x() - (0 if self.left else rect.width() / 2)
+            return -rect.x() - rect.width() * {"left": 0, "center": 0.5, "right": 1}[self.align]
 
         p.save()
-        p.translate(w * (0.065 if self.left else 0.5), h / 2 - (28 * scale if has_context else 0))
-        p.scale(scale, scale)
+        p.translate(w * {"left": 0.065, "center": 0.5, "right": 0.935}[self.align], h / 2 - (28 * base if has_context else 0))
         p.setOpacity(fade)
         p.save()
+        p.scale(title_scale, title_scale)
         p.translate(start(b), -b.y() - b.height() / 2)
         if self.style == "stanton":
             self._stagger(p, t, fade)
@@ -125,7 +129,9 @@ class Title:
         p.restore()
         if has_context:
             p.setOpacity(fade * (1 if self.style == "simple" else _ease((t - 0.52) / 1.02)))
-            p.translate(start(c), b.height() / 2 + 37 - c.y())
+            p.translate(0, b.height() / 2 * title_scale + 37 * base)
+            p.scale(context_scale, context_scale)
+            p.translate(start(c), -c.y())
             self._draw(p, self.context, self.accent)
         p.restore()
 
