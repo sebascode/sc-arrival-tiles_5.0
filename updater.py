@@ -8,7 +8,8 @@ from version import VERSION
 
 REPO = "sebascode/sc-arrival-tiles_5.0"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
-ASSET = "ArrivalTitles-windows.zip"
+ZIP = "ArrivalTitles-windows.zip"
+MSI = "ArrivalTitles-windows.msi"
 
 
 def _numbers(tag):
@@ -25,30 +26,33 @@ def _get(url):
     return urllib.request.urlopen(request, timeout=20)
 
 
-def check(current=VERSION):
-    """(etiqueta, url del zip, url de la suma) si hay una versión más nueva; si no, None."""
+def check(current=VERSION, asset=ZIP):
+    """(etiqueta, url, url de la suma) si hay una versión más nueva; si no, None."""
     with _get(LATEST) as response:
         release = json.load(response)
     assets = {a["name"]: a["browser_download_url"] for a in release.get("assets", [])}
     tag = release.get("tag_name", "")
-    if newer(tag, current) and ASSET in assets and ASSET + ".sha256" in assets:
-        return tag, assets[ASSET], assets[ASSET + ".sha256"]
+    if newer(tag, current) and asset in assets and asset + ".sha256" in assets:
+        return tag, assets[asset], assets[asset + ".sha256"]
     return None
 
 
 def download(found, folder):
-    """Baja, comprueba y extrae. Devuelve la carpeta con la versión nueva."""
-    _, zip_url, sum_url = found
+    """Baja y comprueba. Devuelve el MSI, o la carpeta extraída si es un zip."""
+    _, url, sum_url = found
+    name = MSI if url.endswith(".msi") else ZIP
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
-    archive = folder / ASSET
-    with _get(zip_url) as response, open(archive, "wb") as out:
+    archive = folder / name
+    with _get(url) as response, open(archive, "wb") as out:
         shutil.copyfileobj(response, out)
     with _get(sum_url) as response:
         expected = response.read().decode().split()[0].lower()
     with open(archive, "rb") as data:
         if hashlib.file_digest(data, "sha256").hexdigest() != expected:
             raise ValueError("la descarga no coincide con su suma")
+    if name == MSI:
+        return archive
     with zipfile.ZipFile(archive) as content:
         content.extractall(folder / "new")
     return folder / "new" / "ArrivalTitles"

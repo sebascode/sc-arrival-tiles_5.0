@@ -95,7 +95,7 @@ def main():
             status.setText("Buscando…")
             app.processEvents()
             try:
-                found = updater.check()
+                found = updater.check(asset=updater.MSI if backend.installed_by_msi() else updater.ZIP)
                 if not found:
                     status.setText("Tienes la última versión.")
                 elif QMessageBox.question(window, "Arrival Titles",
@@ -148,7 +148,8 @@ def main():
 
         remove_button = QPushButton("Desinstalar")
         remove_button.clicked.connect(remove)
-        form.addRow("", remove_button)
+        if not backend.installed_by_msi():  # con MSI se desinstala desde Windows
+            form.addRow("", remove_button)
 
     def slider(key, label, maximum):
         bar = QSlider(Qt.Horizontal, minimum=50, maximum=maximum, value=data[key])

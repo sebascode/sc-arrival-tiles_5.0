@@ -25,7 +25,8 @@ al menú de aplicaciones.
 
 Descarga: [última versión](https://github.com/sebascode/sc-arrival-tiles_5.0/releases/latest). Para publicar
 otra, sube una etiqueta `vX.Y.Z`: la acción «Windows» compila, prueba y publica, y los equipos con
-Windows se actualizan solos con el juego cerrado. Se compila con `build_windows.ps1` (Python 3.12); las
+Windows se actualizan solos con el juego cerrado. Se publican un MSI por usuario (`installer.wxs`, WiX 5, sin firmar) y un zip.
+Se compila con `build_windows.ps1` (Python 3.12); las
 instrucciones para quien la usa están en `LEEME-Windows.txt`.
 
 ## Temas

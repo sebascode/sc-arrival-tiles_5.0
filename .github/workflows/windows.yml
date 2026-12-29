@@ -22,10 +22,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ArrivalTitles-windows
-          path: dist/ArrivalTitles
+          path: |
+            dist/ArrivalTitles-windows.msi
+            dist/ArrivalTitles-windows.zip
       - name: Publicar
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME dist/ArrivalTitles-windows.zip dist/ArrivalTitles-windows.zip.sha256 --title $env:GITHUB_REF_NAME --notes-file LEEME-Windows.txt
+        run: gh release create $env:GITHUB_REF_NAME dist/ArrivalTitles-windows.zip dist/ArrivalTitles-windows.zip.sha256 dist/ArrivalTitles-windows.msi dist/ArrivalTitles-windows.msi.sha256 --title $env:GITHUB_REF_NAME --notes-file LEEME-Windows.txt

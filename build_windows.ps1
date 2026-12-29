@@ -42,3 +42,11 @@ Write-Output "actualizacion: ok"
 Compress-Archive -Path $out -DestinationPath dist/ArrivalTitles-windows.zip -Force
 $sum = (Get-FileHash dist/ArrivalTitles-windows.zip -Algorithm SHA256).Hash.ToLower()
 Set-Content dist/ArrivalTitles-windows.zip.sha256 "$sum  ArrivalTitles-windows.zip"
+
+# El instalador. WiX 5: las versiones siguientes piden aceptar la licencia de su cuota de mantenimiento.
+Run dotnet tool install --global wix --version 5.0.2
+$version = [regex]::Match((Get-Content version.py -Raw), 'VERSION = "([^"]+)"').Groups[1].Value
+Run wix build installer.wxs -d "Version=$version" -d "Source=$out" -arch x64 -pdbtype none -o dist/ArrivalTitles-windows.msi
+$sum = (Get-FileHash dist/ArrivalTitles-windows.msi -Algorithm SHA256).Hash.ToLower()
+Set-Content dist/ArrivalTitles-windows.msi.sha256 "$sum  ArrivalTitles-windows.msi"
+./test_msi.ps1

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MSI por usuario (WiX 5): sin permisos de administrador, en %LOCALAPPDATA%\Programs. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Arrival Titles" Manufacturer="sebascode" Version="$(var.Version)" Scope="perUser"
+           UpgradeCode="7b0b4f0e-2f5e-4c55-9a53-0a6d2c6f4b91">
+    <MajorUpgrade DowngradeErrorMessage="Ya hay una versión más nueva instalada." />
+    <MediaTemplate EmbedCab="yes" />
+    <!-- el propio programa cierra sus procesos -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="ArrivalTitles" />
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Main">
+      <ComponentGroupRef Id="App" />
+      <Component Directory="INSTALLFOLDER">
+        <!-- marca para que las actualizaciones usen el MSI -->
+        <File Source="msi.txt" />
+      </Component>
+      <Component Directory="ProgramMenuFolder" Guid="f0b7f4c2-6a39-4a0e-8d55-3c1b9a7f2e64">
+        <Shortcut Id="Open" Name="Arrival Titles" Target="[INSTALLFOLDER]ArrivalTitles.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\ArrivalTitles" Name="menu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <ComponentGroup Id="App" Directory="INSTALLFOLDER">
+      <Files Include="$(var.Source)\**" />
+    </ComponentGroup>
+
+    <CustomAction Id="StopRunning" Directory="INSTALLFOLDER" Return="ignore"
+                  ExeCommand="&quot;[INSTALLFOLDER]ArrivalTitles.exe&quot; --stop" />
+    <CustomAction Id="Cleanup" Directory="INSTALLFOLDER" Return="ignore"
+                  ExeCommand="&quot;[INSTALLFOLDER]ArrivalTitles.exe&quot; --uninstall" />
+    <CustomAction Id="StartAgain" Directory="INSTALLFOLDER" Return="ignore"
+                  ExeCommand="&quot;[INSTALLFOLDER]ArrivalTitles.exe&quot; --start" />
+    <InstallExecuteSequence>
+      <Custom Action="StopRunning" Before="InstallValidate" Condition="WIX_UPGRADE_DETECTED" />
+      <Custom Action="Cleanup" Before="InstallValidate" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="StartAgain" After="InstallFinalize" Condition="NOT REMOVE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

@@ -86,18 +86,21 @@ kernel32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
 kernel32.CreateMutexW.restype = wintypes.HANDLE
 
 
-def game_running():
+def _processes():
+    """(nombre en minúsculas, pid) de todo lo que está corriendo."""
     snapshot = kernel32.CreateToolhelp32Snapshot(2, 0)
     entry = PROCESSENTRY32W(dwSize=ctypes.sizeof(PROCESSENTRY32W))
     try:
         more = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
         while more:
-            if entry.szExeFile.lower() == GAME:
-                return True
+            yield entry.szExeFile.lower(), entry.th32ProcessID
             more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
-        return False
     finally:
         kernel32.CloseHandle(snapshot)
+
+
+def game_running():
+    return any(name == GAME for name, _ in _processes())
 
 
 def _image(handle):
@@ -139,11 +142,22 @@ def single_instance(name):
 def stop(name):
     pid = _pid(name)
     if pid and pid != os.getpid() and is_app_process(pid):
-        handle = kernel32.OpenProcess(0x0001 | 0x1000 | 0x00100000, False, pid)
-        if handle:
-            kernel32.TerminateProcess(handle, 0)
-            kernel32.WaitForSingleObject(handle, 5000)
-            kernel32.CloseHandle(handle)
+        _kill(pid)
+
+
+def stop_all():
+    """Cierra cualquier copia del programa, esté instalada donde esté."""
+    for name, pid in list(_processes()):
+        if name == "arrivaltitles.exe" and pid != os.getpid():
+            _kill(pid)
+
+
+def _kill(pid):
+    handle = kernel32.OpenProcess(0x0001 | 0x1000 | 0x00100000, False, pid)
+    if handle:
+        kernel32.TerminateProcess(handle, 0)
+        kernel32.WaitForSingleObject(handle, 5000)
+        kernel32.CloseHandle(handle)
 
 
 def wait_for_exit(pid):
@@ -157,6 +171,10 @@ def install_dir():
     return pathlib.Path(sys.executable).parent
 
 
+def installed_by_msi():
+    return (install_dir() / "msi.txt").exists()
+
+
 # --- actualizaciones ---------------------------------------------------------
 
 def _launch(args):
@@ -167,6 +185,11 @@ def update(found):
     """Baja la versión nueva y deja que ella sustituya a esta. Quien llama debe salir."""
     import updater
     new = updater.download(found, runtime_dir() / "update")
+    (runtime_dir() / "update-attempt.txt").write_text(found[0], encoding="utf-8")
+    if installed_by_msi():  # el MSI cierra lo que corre; al acabar, o si falla, se vuelve a arrancar
+        subprocess.Popen(f'cmd /c "msiexec /i "{new}" /qn /norestart & "{sys.executable}" --start"',
+                         creationflags=0x08000000, close_fds=True)
+        return
     stop("watch")
     stop("run")
     _launch([str(new / "ArrivalTitles.exe"), "--apply", str(install_dir()), str(os.getpid())])
@@ -196,9 +219,10 @@ def auto_update():
     if is_app_process(_pid("configure")):
         return False
     try:
-        found = updater.check()
-        failed = runtime_dir() / "update-error.txt"
-        if not found or (failed.exists() and failed.read_text("utf-8").startswith(found[0].lstrip("v") + ":")):
+        found = updater.check(asset=updater.MSI if installed_by_msi() else updater.ZIP)
+        tried = runtime_dir() / "update-attempt.txt"
+        # una sola vez por versión: si falló, queda el botón del configurador
+        if not found or (tried.exists() and tried.read_text("utf-8") == found[0]):
             return False
         update(found)
         return True
@@ -265,9 +289,17 @@ def uninstall():
             winreg.DeleteValue(key, RUN_NAME)
     except OSError:
         pass
-    stop("watch")
-    stop("run")
+    stop_all()
     delete_passphrase()
+
+
+def start():
+    """Tras instalar: si ya estaba puesto el arranque, apunta aquí y vuelve a arrancar."""
+    value = _run_value()
+    if value:
+        mode = "--watch" if value.endswith("--watch") else "--run"
+        _set_run(mode)
+        spawn(mode)
 
 
 def watch():
