@@ -1,7 +1,9 @@
 """Estado del programa, para que el configurador pueda leerlo."""
-import json, os, pathlib
+import json, os
 
-PATH = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "arrival-titles.json"
+import backend
+
+PATH = backend.runtime_dir() / "arrival-titles.json"
 
 
 def write(state, place=None, at=""):
@@ -21,8 +23,7 @@ def read():
     data = {}
     try:
         data = dict(json.loads(PATH.read_text()))
-        cmdline = pathlib.Path(f"/proc/{int(data['pid'])}/cmdline").read_bytes()
-        data["running"] = b"app.py" in cmdline
+        data["running"] = backend.is_app_process(int(data["pid"]))
     except (OSError, ValueError, KeyError, TypeError):
         data["running"] = False
     return data

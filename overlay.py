@@ -1,7 +1,8 @@
 """Ventana transparente, sin foco y transparente a los clics, por encima del juego."""
-import os
+import os, sys
 
-os.environ["QT_QPA_PLATFORM"] = "xcb"  # GNOME no tiene layer-shell: va por XWayland
+if sys.platform != "win32":
+    os.environ["QT_QPA_PLATFORM"] = "xcb"  # GNOME no tiene layer-shell: va por XWayland
 
 from PySide6.QtCore import QElapsedTimer, Qt, QTimer, Signal
 from PySide6.QtGui import QPainter

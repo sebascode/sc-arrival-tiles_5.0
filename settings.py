@@ -1,9 +1,10 @@
-"""Ajustes en ~/.config/arrival-titles/config.json."""
-import json, os, pathlib
+"""Ajustes en config.json, en la carpeta de configuración del sistema."""
+import json
 
+import backend
 from themes import SYSTEM_COLORS, THEMES
 
-PATH = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config") / "arrival-titles" / "config.json"
+PATH = backend.config_dir() / "config.json"
 POSITIONS = ("lower", "top", "center", "bottom", "left", "right")
 ALIGNMENTS = ("auto", "left", "center", "right")
 DEFAULTS = {"theme": "original", "size": 100, "title_size": 100, "subtitle_size": 100, "screen": "", "position": "lower", "x": 0, "y": 0, "align": "auto", "effects": True, "shadow": True,

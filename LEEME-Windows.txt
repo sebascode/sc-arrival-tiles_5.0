@@ -1,0 +1,26 @@
+Arrival Titles: títulos al llegar a un lugar en Star Citizen
+Proyecto de fans, gratuito y NO OFICIAL: sin relación ni respaldo de RSI o Cloud Imperium Games.
+
+CÓMO USARLO
+1. Extrae la carpeta entera donde quieras dejarla (no la muevas después).
+2. En el juego, en modo ventana o sin bordes: Options > Comms, FOIP, VR & Head Tracking:
+   Local Services Access = Local Only, Game Telemetry = Yes. Game Telemetry Actions, en Off.
+3. Abre ArrivalTitles.exe, escribe la Game Telemetry Passphrase (NUNCA la contraseña de tu
+   cuenta RSI) y pulsa "Guardar y conectar".
+4. Listo. Arranca con Windows un vigilante pequeño que abre el programa cuando abres el juego.
+   Abre ArrivalTitles.exe otra vez solo para cambiar tema, tamaño o posición.
+
+Windows puede avisar de que no conoce al editor: el programa no está firmado.
+
+QUÉ HACE CON TUS DATOS
+Solo lee la telemetría del juego en tu propio PC (127.0.0.1). No envía nada a ningún sitio.
+Guarda la passphrase en el Administrador de credenciales de Windows, tus ajustes en
+%APPDATA%\arrival-titles y el último lugar y un registro en %LOCALAPPDATA%\arrival-titles.
+El botón "Desinstalar" quita el arranque y borra la passphrase; después borra la carpeta.
+
+AYUDA Y PRIVACIDAD
+Pregunta a la persona que te pasó el programa.
+
+CRÉDITOS
+Basado en sc-cinematic-location-titles (BTTN Holdings LLC, Apache 2.0). Ver LICENSE-upstream,
+NOTICE-upstream y la carpeta SDK (materiales de Cloud Imperium Games, con su propia licencia).

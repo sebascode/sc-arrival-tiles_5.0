@@ -21,6 +21,12 @@ Estado de la conexión y último lugar (con botones para relanzar el título y r
 tamaño (general, título y subtítulo), monitor, posición (con ajuste X/Y), alineación, color por sistema, efectos y sombra. `install.sh` también lo añade
 al menú de aplicaciones.
 
+## Windows
+
+Se compila con `build_windows.ps1` en Windows (Python 3.12) o con la acción «Windows» de GitHub
+(a mano, o al subir una etiqueta `v*`). Se entrega la carpeta `dist/ArrivalTitles`; las
+instrucciones para quien la usa están en `LEEME-Windows.txt`.
+
 ## Temas
 
 Por sistema (el original), Desierto, Flota, Saga y Cruzada, cada uno con sus ajustes. Los cuatro

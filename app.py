@@ -3,12 +3,13 @@
 
 La passphrase sale del llavero del sistema (ver install.sh); si no está y hay terminal, se pide.
 """
-import argparse, getpass, pathlib, signal, subprocess, sys, threading, time
+import argparse, getpass, pathlib, signal, sys, threading, time
 
-sys.path.insert(0, str(pathlib.Path(__file__).parent / "gen"))
+sys.path.append(str(pathlib.Path(__file__).parent / "gen"))
 import grpc
 from sc.game.telemetry.v1 import api_pb2, api_pb2_grpc
 
+import backend
 import settings
 import status
 from overlay import Overlay, app_for_overlay
@@ -18,19 +19,9 @@ from PySide6.QtCore import QObject, Signal
 BAD_PASSPHRASE = 78  # el servicio no se reinicia con este código
 
 
-def keyring_passphrase():
-    found = subprocess.run(["secret-tool", "lookup", "app", "arrival-titles"],
-                           capture_output=True, text=True)
-    return found.stdout.strip()
-
-
-def notify(text):
-    subprocess.run(["notify-send", "Arrival Titles", text], check=False)
-
-
 class Bridge(QObject):
     arrived = Signal(object)
-    failed = Signal()
+    rejected = Signal()
 
 
 def listen(bridge, phrase, port):
@@ -55,9 +46,8 @@ def listen(bridge, phrase, port):
         except grpc.RpcError as e:
             if e.code() == grpc.StatusCode.UNAUTHENTICATED:
                 print("Passphrase rechazada.", flush=True)
-                notify("Passphrase rechazada. Vuelve a ejecutar install.sh con la actual.")
                 status.write("rejected", last, at)
-                bridge.failed.emit()
+                bridge.rejected.emit()
                 return
             if not waiting:
                 waiting = True
@@ -66,22 +56,32 @@ def listen(bridge, phrase, port):
         time.sleep(3)
 
 
-args = argparse.ArgumentParser(description=__doc__)
-args.add_argument("--port", type=int, default=2942)
-a = args.parse_args()
+def main():
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("--port", type=int, default=2942)
+    a = args.parse_args()
 
-phrase = keyring_passphrase()
-if not phrase and sys.stdin.isatty():
-    phrase = getpass.getpass("Passphrase de Game Telemetry: ").strip()
-if not phrase:
-    print("Falta la passphrase: ejecuta install.sh.")
-    sys.exit(BAD_PASSPHRASE)
+    phrase = backend.passphrase()
+    if not phrase and sys.stdin and sys.stdin.isatty():
+        phrase = getpass.getpass("Passphrase de Game Telemetry: ").strip()
+    if not phrase:
+        print("Falta la passphrase.")
+        sys.exit(BAD_PASSPHRASE)
 
-app = app_for_overlay()
-signal.signal(signal.SIGINT, signal.SIG_DFL)
-overlay = Overlay()
-bridge = Bridge()
-bridge.arrived.connect(lambda place: overlay.show_place(place, settings.load()))
-bridge.failed.connect(lambda: app.exit(BAD_PASSPHRASE))
-threading.Thread(target=listen, args=(bridge, phrase, a.port), daemon=True).start()
-sys.exit(app.exec())
+    app = app_for_overlay()
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    overlay = Overlay()
+    bridge = Bridge()
+    bridge.arrived.connect(lambda place: overlay.show_place(place, settings.load()))
+
+    def rejected():
+        backend.notify(f"Passphrase rechazada: {backend.REJECTED_HINT}.")
+        app.exit(BAD_PASSPHRASE)
+
+    bridge.rejected.connect(rejected)
+    threading.Thread(target=listen, args=(bridge, phrase, a.port), daemon=True).start()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
